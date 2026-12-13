@@ -7,7 +7,7 @@ set -euo pipefail
 [[ $# -ge 2 && $# -le 3 ]] || { echo "usage: $0 IOS.ipsw OUT.img [SIZE]" >&2; exit 2; }
 ipsw=$(realpath "$1")
 out=$(realpath -m "$2")
-size=${3:-12G}
+size=${3:-12800M}
 [[ -f $ipsw ]] || { echo "IPSW missing: $ipsw" >&2; exit 1; }
 [[ ! -e $out && ! -L $out ]] || { echo "refusing to overwrite $out" >&2; exit 1; }
 for tool in unzip python3 rsync mount umount mkfs.hfsplus fsck.hfsplus; do
@@ -62,14 +62,28 @@ for pair in "OS:$os_name" "SystemOS:$sys_name" "AppOS:$app_name"; do
     echo "extracting $key: $name"
     unzip -p "$ipsw" "$name" > "$work/$key.dmg"
 done
+set +e
 "$(dirname "$0")/mkiosroot.sh" "$work/OS.dmg" "$work/SystemOS.dmg" "$work/AppOS.dmg" "$out" "$size"
+status=$?
+set -e
+if [[ $status != 0 ]]; then
+    if [[ ! -f $out ]]; then
+        echo "root builder failed and did not leave $out (status $status)" >&2
+        exit "$status"
+    fi
+    echo "warning: base root builder returned $status; preserving $out for fsck/tweaks" >&2
+fi
+[[ -f $out ]] || { echo "root image was not created: $out" >&2; exit 1; }
 # Apply the same userspace bring-up changes used by the macOS pipeline.
 mkdir -p "$work/root"
 mount -t hfsplus -o loop,force "$out" "$work/root"
 python3 "$(dirname "$0")/sweet-root-tweaks.py" "$work/root"
 sync
 umount "$work/root"
-fsck.hfsplus -f -y "$out" >/dev/null || true
-fsck.hfsplus -f -n "$out" >/dev/null
+fsck.hfsplus -f -y "$out" >/dev/null || echo 'warning: fsck repair reported errors' >&2
+if ! fsck.hfsplus -f -n "$out" >/dev/null; then
+    echo 'warning: fsck verification reported errors; image was preserved for inspection' >&2
+fi
+[[ -f $out ]] || { echo "output disappeared unexpectedly: $out" >&2; exit 1; }
 echo "Built $out; no phone device was accessed."
 

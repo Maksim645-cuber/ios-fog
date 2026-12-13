@@ -1,5 +1,23 @@
 # ios-fog (fog/rain/wind) port — scaffolding + verified hardware, 2026-10-22
 
+## 2026-12-13 — xnu workflow moved to macOS 15
+
+**Status: workflow fix is prepared locally; no CI run has been started yet.**
+
+- **Observation**: GitHub rejects `runs-on: macos-14` for this public
+  repository with `macos-14-arm64-us-default is not supported`.
+- **Change**: `.github/workflows/xnu.yml` now uses `macos-15`. The dependency
+  step explicitly selects the oldest installed `Xcode_15*.app` and fails with
+  a diagnostic if no Xcode 15.x is present; Xcode 16's `iig` is incompatible
+  with xnu-8796's IORPC ABI.
+- **Verification**: local Python unittest suite passed 29/29. CI validation and
+  the availability of Xcode 15 on the GitHub macOS 15 image remain unverified
+  until the pushed workflow runs.
+- **Next action**: commit and push this workflow change to `origin/fog`, then
+  inspect the Actions run. If the runner image has no Xcode 15.x, the log will
+  stop at the explicit compatibility check rather than producing a misleading
+  `iig` build failure.
+
 ## 2026-10-25 (night) — SE0 is GPI-preferred; the FIFO gate was wrong
 
 **Status: the driver now gets past SE0 init; next boot exercises pins/FWINFO and

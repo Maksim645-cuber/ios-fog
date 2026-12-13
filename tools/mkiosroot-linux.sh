@@ -30,10 +30,19 @@ p = plistlib.load(open(sys.argv[1], 'rb'))
 for ident in p.get('BuildIdentities', []):
     info = ident.get('Info', {})
     if info.get('DeviceClass', '').lower() == 'd22ap' or info.get('ProductType') == 'iPhone10,3':
-        for key in ('OS', 'SystemOS', 'AppOS'):
-            item = ident.get('Manifest', {}).get(key, {})
-            name = item.get('Info', {}).get('Path') or item.get('Info', {}).get('Filename')
-            if name: print(key + '\t' + name)
+        manifest = ident.get('Manifest', {})
+        aliases = {
+            'OS': ('OS',),
+            'SystemOS': ('Cryptex1,SystemOS', 'SystemOS'),
+            'AppOS': ('Cryptex1,AppOS', 'AppOS'),
+        }
+        for output, keys in aliases.items():
+            for key in keys:
+                item = manifest.get(key, {})
+                name = item.get('Info', {}).get('Path') or item.get('Info', {}).get('Filename')
+                if name:
+                    print(output + '\t' + name)
+                    break
         break
 PY
 )

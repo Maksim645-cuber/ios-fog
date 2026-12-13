@@ -54,5 +54,13 @@ for pair in "OS:$os_name" "SystemOS:$sys_name" "AppOS:$app_name"; do
     unzip -p "$ipsw" "$name" > "$work/$key.dmg"
 done
 "$(dirname "$0")/mkiosroot.sh" "$work/OS.dmg" "$work/SystemOS.dmg" "$work/AppOS.dmg" "$out" "$size"
+# Apply the same userspace bring-up changes used by the macOS pipeline.
+mkdir -p "$work/root"
+mount -t hfsplus -o loop,force "$out" "$work/root"
+python3 "$(dirname "$0")/sweet-root-tweaks.py" "$work/root"
+sync
+umount "$work/root"
+fsck.hfsplus -f -y "$out" >/dev/null || true
+fsck.hfsplus -f -n "$out" >/dev/null
 echo "Built $out; no phone device was accessed."
 

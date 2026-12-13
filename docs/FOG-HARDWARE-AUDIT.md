@@ -55,3 +55,8 @@ not need to be enabled for the WCN3990 path. A practical order is: port ICNSS
 power/MSA and firmware transport, add a minimal WCN control/data path, then
 connect it to XNU `ifnet`; audio should be developed separately against the
 ADSP/APR and AW87xxx hardware.
+
+The USB patches are also not plug-and-play for this handset. `0072` hardcodes
+the older DWC3 base `0x0a600000`, while the live fog DT uses the USB controller
+at `0x04e00000`. `mkadt.py` does not currently describe a USB node, so the
+existing USB ECM series must be retargeted and validated before claiming `en0`.

@@ -49,7 +49,7 @@ case ${FOG_TOUCH:-0} in
 esac
 case ${FOG_QUIET:-1} in
     1|true|yes) quiet_args="sweetfb_noconsole=1" ;;
-    0|false|no) quiet_args="" ;;
+    0|false|no) quiet_args="-v" ;;
     *) echo "FOG_QUIET must be 0 or 1" >&2; exit 2 ;;
 esac
 name=${3:-$device-ios}

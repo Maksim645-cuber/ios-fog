@@ -11,7 +11,8 @@ screen (image versions v8-v14 in NOTES.md):
 
   launchd.plist   _PanicOnCrash -> _PanicOnCrasX (a crashing daemon must not
                   panic the system); CommCenter jobs removed (no baseband: it
-                  crash-loops and Setup blocks on its CoreTelephony XPC)
+                  crash-loops and Setup blocks on its CoreTelephony XPC);
+                  Bluetooth and FairPlay jobs are disabled (no hardware/SEP)
   containers      /private/var/containers/{Bundle,Data/System,Shared/SystemGroup,Temp}
                   (on iOS they live on the data volume)
   migration       LastSystemVersion so DataMigration does not run for an hour
@@ -64,11 +65,29 @@ def launchd(root):
         if '_PanicOnCrash' in job:
             job['_PanicOnCrasX'] = job.pop('_PanicOnCrash')
             renamed += 1
-    removed = [k for k, j in jobs.items() if j.get('Label') == 'com.apple.CommCenter']
+    def unavailable(label):
+        return (label == 'com.apple.CommCenter' or
+                label == 'com.apple.bluetoothd' or
+                label.startswith('com.apple.fairplayd'))
+    removed = [k for k, j in jobs.items() if unavailable(j.get('Label', ''))]
     for k in removed:
         del jobs[k]
     save(path, plist, st.st_uid, st.st_gid, st.st_mode & 0o7777)
-    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, {len(removed)} CommCenter jobs removed')
+    disabled_dir = os.path.join(root, 'System/Library/LaunchDaemons.disabled')
+    disabled_files = []
+    daemon_dir = os.path.join(root, 'System/Library/LaunchDaemons')
+    for plist in glob.glob(os.path.join(daemon_dir, '*.plist')):
+        try:
+            data = load(plist)
+        except (OSError, plistlib.InvalidFileException):
+            continue
+        if unavailable(data.get('Label', '')):
+            os.makedirs(disabled_dir, exist_ok=True)
+            shutil.move(plist, os.path.join(disabled_dir, os.path.basename(plist)))
+            disabled_files.append(os.path.basename(plist))
+    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, '
+          f'{len(removed)} unavailable jobs removed, '
+          f'{len(disabled_files)} LaunchDaemons disabled')
 
 
 def containers(root):

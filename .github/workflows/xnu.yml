@@ -41,8 +41,8 @@ env:
 
 jobs:
   build:
-    # xnu-8796 requires the Xcode 15 iig: Xcode 16's iig emits
-    # IORPC.kernelContent, which this xnu lacks.
+    # Xcode 16 is the oldest toolchain on macos-15. XNU 8796 already contains
+    # IORPCMessageFromMach(), the compatibility parser needed by its SDK.
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -75,24 +75,24 @@ jobs:
           sudo chmod +x /usr/local/bin/xcodes
           sw_vers
           ls -d /Applications/Xcode*.app
-          # Do not let the runner's default Xcode silently select an
-          # incompatible iig. macOS 15 images may contain several Xcodes;
-          # xnu-8796 must use an installed Xcode 15.x explicitly.
-          XC=$(printf '%s\n' /Applications/Xcode_15*.app | while IFS= read -r candidate; do
+          # macOS 15 images contain several Xcodes; use the earliest Xcode 16
+          # because newer iig output should be tested only after 16.0 works.
+          XC=$(printf '%s\n' /Applications/Xcode_16*.app | while IFS= read -r candidate; do
             [ -d "$candidate" ] && printf '%s\n' "$candidate"
           done | sort | head -n 1)
           if [ -z "$XC" ]; then
-            echo 'ERROR: no Xcode 15.x installation found; Xcode 16 iig is incompatible with xnu-8796' >&2
+            echo 'ERROR: no Xcode 16.x installation found on macos-15' >&2
             exit 1
           fi
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           sudo xcode-select -s "$XC"
           xcodebuild -version
           case "$(xcodebuild -version | awk 'NR == 1 {print $2}')" in
-            15.*) ;;
-            *) echo 'ERROR: selected Xcode is not 15.x' >&2; exit 1 ;;
+            16.*) ;;
+            *) echo 'ERROR: selected Xcode is not 16.x' >&2; exit 1 ;;
           esac
-          xcrun --find iig
+          IIG=$(xcrun --find iig)
+          echo "Using iig: $IIG"
           mkdir -p "$CCACHE_WRAP"
           for t in clang clang++; do
             printf '#!/bin/sh\nexec ccache %s "$@"\n' "$(xcrun -find $t)" > "$CCACHE_WRAP/$t"
@@ -159,6 +159,13 @@ jobs:
           cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xnu-kdk-libs
+          path: out/kdk-libs/
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,27 +1,22 @@
 # ios-fog (fog/rain/wind) port — scaffolding + verified hardware, 2026-10-22
 
-## 2026-12-13 — xnu workflow moved to macOS 15
+## 2026-12-14 — Xcode 16 compatibility on macOS 15
 
-**Status: workflow fix is committed locally; push is blocked by missing GitHub
-credentials and no CI run has been started yet.**
+**Status: changes are prepared locally; CI validation is pending.**
 
 - **Observation**: GitHub rejects `runs-on: macos-14` for this public
   repository with `macos-14-arm64-us-default is not supported`.
-- **Change**: `.github/workflows/xnu.yml` now uses `macos-15`. The dependency
-  step explicitly selects the oldest installed `Xcode_15*.app` and fails with
-  a diagnostic if no Xcode 15.x is present; Xcode 16's `iig` is incompatible
-  with xnu-8796's IORPC ABI.
-- **Verification**: local Python unittest suite passed 29/29. CI validation and
-  the availability of Xcode 15 on the GitHub macOS 15 image remain unverified
-  until the pushed workflow runs.
-- **Commits**: `b9a55db` (`ci: move xnu build to macos-15`) and `710fce5`
-  (`ci: use portable Xcode discovery`). The attempted
-  `git push origin fog` failed before contacting GitHub because this shell has
-  no HTTPS username/credential helper (`could not read Username`).
-- **Next action**: authenticate the existing `origin` URL (or switch it to an
-  already-authorized SSH URL), push `fog`, then inspect the Actions run. If the
-  runner image has no Xcode 15.x, the log will stop at the explicit
-  compatibility check rather than producing a misleading `iig` build failure.
+- **Observation**: `macos-15` currently provides Xcode 16.0.0 through 26.3.0,
+  so the previous Xcode 15-only gate was invalid.
+- **Change**: `.github/workflows/xnu.yml` selects the earliest `Xcode_16*.app`,
+  verifies `xcodebuild` is 16.x, logs the resolved `iig`, and uploads
+  `out/kdk-libs/` as a directory without a wildcard path.
+- **Compatibility**: inspection of xnu-8796.141.3 shows that its source already
+  contains bounded `IORPCMessageFromMach()` parsing and no `rpc.kernelContent`
+  use. No duplicate source patch is needed; the workflow logs the selected
+  `iig` so any remaining generated-header failure is directly observable.
+- **Next action**: run the `xnu` workflow and inspect whether the numbered patch
+  applies cleanly to xnu-8796 and whether Xcode 16.0's `iig` completes the build.
 
 ## 2026-10-25 (night) — SE0 is GPI-preferred; the FIFO gate was wrong
 

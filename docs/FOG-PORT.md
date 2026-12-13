@@ -372,6 +372,25 @@ toolchain is `brew install messense/macos-cross-toolchains/aarch64-unknown-linux
 `research/ipsw-x/d22ap.adt` when present; otherwise `mkadt` warns and the image
 boots without the iPhone X identity.
 
+On Arch Linux, build the root directly from the IPSW:
+
+```sh
+sudo tools/mkiosroot-linux.sh iPhone10,3.ipsw fog-ios-root.img 12G
+```
+
+Install dependencies with `sudo pacman -S --needed unzip p7zip rsync util-linux
+cpio gzip python clang gcc binutils` and `yay -S --needed apfs-fuse hfsprogs`.
+The script reads `BuildManifest.plist`, extracts the D22AP OS/SystemOS/AppOS
+DMGs, mounts them through `apfs-fuse`, and creates a case-sensitive journaled
+HFSX image. Set `FOG_OS_DMG`, `FOG_SYSTEMOS_DMG` or `FOG_APPOS_DMG` only for an
+IPSW with nonstandard manifest paths.
+
+For a separate dualboot GPT partition named `iosroot`, build the boot image
+with `FOG_ROOT_PART=iosroot`. The kernel still uses `rd=ufsroot0`; the patched
+UFS driver resolves `ufsroot=iosroot` by GPT name. It does not accept a Linux
+device string such as `disk0s1sXX`, and this repository does not create or
+write GPT partitions.
+
 ## Test order (each step needs a user decision)
 
 1. `fastboot boot shim/out/rain-diagnostic.img` — a temporary RAM boot. Expect

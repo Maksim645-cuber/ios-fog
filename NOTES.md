@@ -1,5 +1,21 @@
 # ios-fog (fog/rain/wind) port — scaffolding + verified hardware, 2026-10-22
 
+## 2026-12-14 — Linux iOS root builder and dualboot selector
+
+**Status: host-side scripts committed locally; no partition was created or
+written.**
+
+- Added `tools/mkiosroot-linux.sh`: reads D22AP `BuildManifest.plist` from an
+  IPSW, extracts OS/SystemOS/AppOS DMGs and delegates APFS-to-HFSX assembly to
+  the existing Linux `mkiosroot.sh`. Default output size is 12 GiB.
+- `tools/build-fog-ios.sh` now accepts `FOG_ROOT_PART=<GPT name>` and emits
+  `ufsroot=<name> rd=ufsroot0`. The UFS driver resolves that GPT name; Linux
+  strings such as `disk0s1sXX` are rejected. Default remains `userdata`.
+- Arch dependencies are documented: pacman host tools plus AUR `apfs-fuse`
+  and `hfsprogs`. The root builder never accesses a phone.
+- **Safety**: creating a GPT partition and writing `fog-ios-root.img` are not
+  implemented here and require a complete backup plus explicit confirmation.
+
 ## 2026-12-14 — live 3 GiB fog dump analyzed
 
 **Status: memory selector now supports this handset; no image was booted.**

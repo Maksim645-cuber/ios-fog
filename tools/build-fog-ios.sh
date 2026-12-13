@@ -1,6 +1,6 @@
 #!/bin/bash
 # Host-only full iOS boot image builder for Xiaomi Redmi 10C (fog).
-# Requires an iOS userdata root already present on the phone; never flashes.
+# Requires an iOS root partition already present on the phone; never flashes.
 #
 #   tools/build-fog-ios.sh KERNEL LIVE_FDT [OUTPUT_NAME]
 #   FOG_MEMORY=0x100000000:0x40000000 tools/build-fog-ios.sh KERNEL [OUTPUT_NAME]
@@ -25,6 +25,15 @@ esac
 # HID mapping (SweetFramebuffer.cpp / SweetHID.cpp, patch 0100).
 panel_w=${FOG_PANEL_W:-720}
 panel_h=${FOG_PANEL_H:-1650}
+root_part=${FOG_ROOT_PART:-userdata}
+[[ $root_part =~ ^[A-Za-z0-9._-]+$ ]] || {
+    echo 'FOG_ROOT_PART must be a GPT partition name (for example iosroot), not disk0s1sXX' >&2
+    exit 2
+}
+[[ $root_part =~ ^disk[0-9]+s[0-9]+s[0-9]+$ ]] && {
+    echo 'FOG_ROOT_PART expects a GPT name such as iosroot, not disk0s1sXX' >&2
+    exit 2
+}
 case ${FOG_TOUCH:-0} in
     1|true|yes)
         touch_args="sweettouch=1 sweetfb_panel_w=$panel_w sweetfb_panel_h=$panel_h"
@@ -60,7 +69,7 @@ python3 tools/mkadt.py "shim/out/$name.adt" --device "$device" $memory_args
 # FOG_TOUCH=1; the fog path drives the Novatek part over QUPv3 SE0 GENI SPI
 # (patch 0101), not the inherited spes I2C code.
 python3 tools/mkpayload.py "$kernel" "shim/out/$name.adt" "shim/out/$name.payload" \
-    --cmdline 'debug=0xc serial=3 cpus='"$cpus"' keepsyms=1 -enable_kprintf_spam -noprogress rd=ufsroot0 ufsroot=userdata unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1 ufsrw=1 rootrw=1 sweetlog=1 ufslogsecs=10 '"$touch_args"' sweetkeys=0 sweethw=0 sweetfb_stayon=1 sweetfb_noconsole=1'
+    --cmdline 'debug=0xc serial=3 cpus='"$cpus"' keepsyms=1 -enable_kprintf_spam -noprogress rd=ufsroot0 ufsroot='"$root_part"' unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1 ufsrw=1 rootrw=1 sweetlog=1 ufslogsecs=10 '"$touch_args"' sweetkeys=0 sweethw=0 sweetfb_stayon=1 sweetfb_noconsole=1'
 SHIM_FB_W=$panel_w SHIM_FB_H=$panel_h BOOT_HEADER_VERSION=3 shim/build.sh "out/$name.payload"
 cp shim/out/shim-boot.img "shim/out/$name.img"
 if command -v shasum >/dev/null; then
@@ -68,4 +77,4 @@ if command -v shasum >/dev/null; then
 else
     sha256sum "shim/out/$name.img" > "shim/out/$name.img.sha256"
 fi
-echo "Built shim/out/$name.img (${cpus}x Gold CPU, UFS root, ${panel_w}x${panel_h} panel, touch ${FOG_TOUCH:-0}); nothing sent to phone."
+echo "Built shim/out/$name.img (${cpus}x Gold CPU, GPT root=$root_part, ${panel_w}x${panel_h} panel, touch ${FOG_TOUCH:-0}); nothing sent to phone."

@@ -132,7 +132,8 @@ the four Gold cores with three stopped. Nothing is sent to the phone.
 
 ## Build the full iOS image
 
-Needs the HFSX root already installed in `userdata`:
+Needs an HFSX root already installed in the GPT partition named by
+`FOG_ROOT_PART` (default `userdata`):
 
 ```sh
 CROSS_COMPILE=aarch64-elf- MKBOOTIMG="$PWD/tools/vendor/mkbootimg/mkbootimg.py" \
@@ -146,6 +147,22 @@ and add the periodic statistics print. Check the `SWEET TOUCH: fog ...` console
 lines before trusting the panel. `/product` comes from
 `research/ipsw-x/d22ap.adt` when present; otherwise the image boots without the
 iPhone X identity.
+
+On Arch Linux, `tools/mkiosroot-linux.sh IOS.ipsw fog-ios-root.img 12G`
+extracts the D22AP OS/SystemOS/AppOS images from `BuildManifest.plist` and
+delegates the read-only APFS mounts and HFSX creation to `mkiosroot.sh`. Install
+the host tools with:
+
+```sh
+sudo pacman -S --needed unzip p7zip rsync util-linux cpio gzip python clang gcc binutils
+yay -S --needed apfs-fuse hfsprogs
+```
+
+The IPSW/root build never writes a phone. The UFS driver selects a GPT partition
+by name, so dualboot images use `FOG_ROOT_PART=iosroot`; `disk0s1sXX` is not a
+valid value for this driver. Creating a new GPT partition or writing the image
+is a separate destructive operation requiring a verified backup and explicit
+confirmation.
 
 ## Back up before any write
 

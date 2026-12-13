@@ -12,7 +12,8 @@ screen (image versions v8-v14 in NOTES.md):
   launchd.plist   _PanicOnCrash -> _PanicOnCrasX (a crashing daemon must not
                   panic the system); CommCenter jobs removed (no baseband: it
                   crash-loops and Setup blocks on its CoreTelephony XPC);
-                  Bluetooth and FairPlay jobs are disabled (no hardware/SEP)
+                  Bluetooth, FairPlay and datamigrator jobs are disabled when
+                  the reduced fog first-boot environment cannot service them
   containers      /private/var/containers/{Bundle,Data/System,Shared/SystemGroup,Temp}
                   (on iOS they live on the data volume)
   migration       LastSystemVersion so DataMigration does not run for an hour
@@ -68,7 +69,8 @@ def launchd(root):
     def unavailable(label):
         return (label == 'com.apple.CommCenter' or
                 label == 'com.apple.bluetoothd' or
-                label.startswith('com.apple.fairplayd'))
+                label.startswith('com.apple.fairplayd') or
+                label.startswith('com.apple.datamigrator'))
     removed = [k for k, j in jobs.items() if unavailable(j.get('Label', ''))]
     for k in removed:
         del jobs[k]

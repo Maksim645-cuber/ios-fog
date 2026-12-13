@@ -38,6 +38,14 @@ FOG_RESERVED = [(0x45700000, 0x600000), (0x4ab00000, 0x6900000),
                 (0x5c000000, 0xf00000), (0x5cf00000, 0x100000),
                 (0x5d000000, 0x400000)]
 
+# Live Redmi 10C (fog, SM6225, 3 GiB): the second bank is a contiguous 2 GiB
+# range; the first bank contains firmware carve-outs and the splash framebuffer.
+FOG_3G_BANKS = [(0x40000000, 0x3e580000), (0x80000000, 0x80000000)]
+FOG_3G_RESERVED = [(0x45700000, 0x600000), (0x45e00000, 0x140000),
+                   (0x45fff000, 0x1000), (0x46000000, 0x200000),
+                   (0x4ab00000, 0x6900000), (0x5c000000, 0xf00000),
+                   (0x5cf00000, 0x100000), (0x5d000000, 0x400000)]
+
 
 class FogMemoryTests(unittest.TestCase):
     def test_four_gigabyte_map_uses_upper_bank(self):
@@ -59,9 +67,9 @@ class FogMemoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'live FDT'):
             select_memory(fdt([(0, 0)]))
 
-    def test_no_upper_bank_reports_live_fdt(self):
+    def test_no_contiguous_range_reports_live_fdt(self):
         with self.assertRaisesRegex(ValueError, 'live FDT'):
-            select_memory(fdt([(0x80000000, 0x80000000)]))
+            select_memory(fdt([(0x80000000, 0x10000000)]))
 
 
 class FogAdtTests(unittest.TestCase):
@@ -142,6 +150,15 @@ class FogAdtTests(unittest.TestCase):
         # range selected on the handset instead: 4 GB khaje -> 1 GiB @ 4 GiB.
         self.assertEqual(mkadt.parse_memory_range('0x100000000:0x40000000'),
                          (0x100000000, 0x40000000))
+
+    def test_three_gigabyte_fog_map_uses_contiguous_lowmem_bank(self):
+        self.assertEqual(select_memory(fdt(FOG_3G_BANKS, FOG_3G_RESERVED)),
+                         (0x80000000, 0x80000000))
+
+    def test_three_gigabyte_map_avoids_framebuffer(self):
+        self.assertEqual(select_memory(fdt([(0x40000000, 0x80000000)],
+                                            [(0x5c000000, 0xf00000)])),
+                         (0x5e000000, 0x62000000))
         self.assertEqual(mkadt.parse_memory_range('0x100000000,0x40000000'),
                          (0x100000000, 0x40000000))
         for bad in ('0x100000000', '0x100000000:0x40000000:0', 'huge:0x40000000',

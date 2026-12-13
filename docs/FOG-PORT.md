@@ -5,7 +5,7 @@ image reaches SpringBoard and keeps a live clock without panicking; touch is
 not ported and the touch-enabled build panics, and display scaling is still
 reported as not fitted. The spes profile and its tests are unchanged.
 
-Target: Redmi 10C `fog` (SM6225 / Snapdragon 680 "khaje", Adreno 610, 4 GB RAM,
+Target: Redmi 10C `fog` (SM6225 / Snapdragon 680 "khaje", Adreno 610, 3 or 4 GB RAM,
 720x1650 panel, HyperOS 2, unlocked bootloader, root ADB). `rain` (Redmi 10
 Power) and `wind` (Redmi 10) fall under the fog base; all three share the same
 profile and `/fog-platform` marker. This repository is the `ios-fog` fork of
@@ -13,7 +13,7 @@ profile and `/fog-platform` marker. This repository is the `ios-fog` fork of
 bring-up reports **`rain_global`, model 220333QNY**, so `--device rain` is the
 matching identity for this unit.
 
-## Verified on the handset (2026-10-22)
+## Verified on the rain handset (2026-10-22)
 
 `tools/fog-probe.sh` on the running phone (Android 15, HyperOS
 2.0.9.0.VJXCNXM, `verifiedbootstate=orange`, Magisk root, slot `_a`):
@@ -40,6 +40,11 @@ and `rain-shim` identity strings; the `/fog-platform` marker is shared, so one
 kernel patch covers the family. `wind` is included on the same assumption;
 every panel node in the verified live FDT is 720x1650, but a wind unit should
 still be probed before booting.
+
+The separate 3 GiB `fog` dump captured on 2026-12-14 is recorded in `NOTES.md`.
+Its active panel is `ft8006s` (`c3q_43_03_0b`) and its active touch device is
+Focaltech FT8642 over SPI SE0; the disabled Novatek DT node is not selected by
+the stock driver. The memory selector returns `0x80000000:0x80000000` for it.
 
 ## Boot status on the handset (2026-10-25, user report)
 
@@ -205,10 +210,10 @@ failed reports and is the line to photograph if the UI shows scrolling text.
   - still reports the iPhone X canvas (1125x2436 @3x) so UIKit has a supported
     screen class; patch `0100` fits that canvas to the 720x1650 panel
     (`sweetfb_scale`, default 1 = fit), which the handset confirms on screen.
-- `tools/spes_memory.py`: shared khaje selector. It now accepts `qcom,khaje`
-  and `qcom,sm6225`, uses named alignment/minimum constants, and has a 4 GB
-  test (2 GiB below + 2 GiB above 4 GiB). The upper bank is still the only
-  accepted source: every khaje XPU carve-out is below 4 GiB.
+- `tools/spes_memory.py`: shared khaje selector. It accepts `qcom,khaje` and
+  `qcom,sm6225`, rejects reservations and selects a contiguous aligned span.
+  Four-GiB units prefer the bank above 4 GiB; the verified 3-GiB fog dump uses
+  `0x80000000:0x80000000` below 4 GiB without touching the splash carve-out.
 - `shim/build.sh` + `shim/console.h`: `SHIM_FB_BASE`, `SHIM_FB_W`,
   `SHIM_FB_H` build overrides. Defaults remain 1080x2400 at `0x5c000000`, so
   topaz/spes images are byte-identical. The boot shim console and `boot_args`
@@ -315,8 +320,12 @@ download the `xnu-kernel` artifact from a `spes` run. The kernel patch set is
 shared; no fog kernel patch exists yet, so any current spes kernel works for
 the RAM-only diagnostic.
 
-Shim: AArch64 GNU toolchain + AOSP `mkbootimg` (vendored in
+Shim: AArch64 GNU toolchain + host `clang` + AOSP `mkbootimg` (vendored in
 `tools/vendor/mkbootimg`, Apache-2.0).
+
+On Arch Linux install `python`, `clang`, `gcc`, `binutils`,
+`aarch64-linux-gnu-gcc`, `aarch64-linux-gnu-binutils`, `cpio`, and `gzip`.
+`dtc` is optional for DTB inspection; the build scripts parse the FDT directly.
 
 Easiest: dispatch **`fog-image`** and download the artifact. It runs on
 `ubuntu-latest`, pulls the `xnu-kernel` artifact of the latest successful

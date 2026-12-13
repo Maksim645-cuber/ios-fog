@@ -32,7 +32,7 @@ iOS HFSX root lives in the existing `userdata` partition (Android data was
 erased with explicit approval). Apple filesystem images and device-specific
 dumps are not distributed here.
 
-## Hardware — verified on the handset (2026-10-22)
+## Hardware — verified on the handset (2026-10-22, rain 4 GiB)
 
 The unit used for bring-up reports `rain_global`, so `--device rain` is the
 matching identity; fog ROMs are rain ROMs and the layout is shared.
@@ -54,6 +54,17 @@ because the FDT carries the serial. Probe output lands in `probe/` (git-ignored)
 See [docs/FOG-PORT.md](docs/FOG-PORT.md) for the measurements and the register
 notes for the SPI work.
 
+### Live 3 GiB fog variant (2026-12-14)
+
+The new `dtb/fog-live.dtb` identifies the actual Redmi 10C as two RAM banks:
+`0x40000000+0x3e580000` and `0x80000000+0x80000000`. The safe XNU range is
+`0x80000000:0x80000000`; all firmware/XPU reservations and the
+`cont_splash_region` at `0x5c000000+0xf00000` are outside it. The active display
+is DSI `qcom,mdss_dsi_panel_c3q_43_03_0b_fhdp_video` (`ft8006s`, 720x1650@60).
+The active touch controller is Focaltech FT8642 on SPI `0x4a80000` (SE0), with
+Linux GPIO 1247/1253 mapping to SoC IRQ/reset GPIO 80/86. The disabled DT
+Novatek node is a fallback and is not the controller used by this phone.
+
 ## What the branch adds
 
 - `tools/mkadt.py --device fog|rain|wind` — identity `xiaomi,<device>`, a
@@ -61,8 +72,9 @@ notes for the SPI work.
   `0x5c000000` at 720x1650 stride 2880, and the iPhone X canvas (1125x2436 @3x)
   that UIKit needs.
 - `tools/spes_memory.py` — khaje memory selector: an aligned contiguous range
-  above 4 GiB, rejecting reservations, unresolved pools and stock zero-filled
-  placeholders.
+  from the live `/memory` banks, preferring highmem on 4 GiB units and using a
+  safe lowmem bank on 3 GiB fog units. Reservations, dynamic pools and stock
+  zero-filled placeholders are rejected.
 - `shim/build.sh` + `shim/console.h` — `SHIM_FB_BASE`, `SHIM_FB_W`, `SHIM_FB_H`
   overrides so the shim console and `boot_args` follow the panel.
 - `tools/build-fog-diagnostic.sh` — RAM-only PID 1 diagnostic (`rd=md0`).
@@ -76,7 +88,7 @@ notes for the SPI work.
 - `xnu/patches/0101-fog-novatek-spi-touch.patch` — fog detection plus the SE0
   GENI SPI transport: clocks, SE init, Novatek page/FWINFO probe, report
   parser and 720x1650 coordinate scaling.
-- `tests/test_fog.py` — ADT geometry, 4 GB memory selection, upstream-profile
+- `tests/test_fog.py` — ADT geometry, 3/4 GB memory selection, upstream-profile
   preservation.
 
 ## Get a kernel
@@ -104,6 +116,13 @@ only for it. With a live FDT you can pass it instead of `FOG_MEMORY`:
 CROSS_COMPILE=aarch64-elf- MKBOOTIMG="$PWD/tools/vendor/mkbootimg/mkbootimg.py" \
   FOG_DEVICE=rain tools/build-fog-diagnostic.sh xnu/out/kernel.development.sweet probe/fog-live/fog-live.dtb
 ```
+
+For the live 3 GiB Redmi 10C dump in `dtb/`, the selector returns
+`0x80000000:0x80000000` (2 GiB contiguous RAM); it avoids the firmware
+carve-outs and `cont_splash_region` at `0x5c000000`. On Arch Linux the local
+diagnostic build needs `python`, `clang`, `gcc`, `binutils`, `aarch64-linux-gnu-gcc`,
+`aarch64-linux-gnu-binutils`, `cpio`, and `gzip`. `dtc` is useful for inspecting
+DTBs but is not required by the builder, and `mkbootimg` is vendored.
 
 Output is `shim/out/<device>-diagnostic.img` + `.sha256`, using the 720x1650
 shim console. `FOG_CPUS=N` (1-4, default 1) sets `cpus=N`; the ADT always lists

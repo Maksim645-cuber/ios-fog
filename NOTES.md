@@ -1,5 +1,36 @@
 # ios-fog (fog/rain/wind) port — scaffolding + verified hardware, 2026-10-22
 
+## 2026-12-14 — live 3 GiB fog dump analyzed
+
+**Status: memory selector now supports this handset; no image was booted.**
+
+- **Live FDT**: `/memory` has `0x40000000..0x7e57ffff` and
+  `0x80000000..0xffffffff` (3 GiB total). The selected safe range is
+  `0x80000000:0x80000000`; it is contiguous, 32 MiB aligned and outside every
+  `/reserved-memory` region.
+- **Reservations**: firmware/XPU pools occupy the first bank, including
+  `hyp_region`, `modem_region`, `cdsp_regions`, `cont_splash_region` and the
+  `ramoops` area. `cont_splash_region` and `disp_rdump_region` overlap at
+  `0x5c000000..0x5cefffff` in the vendor DTB; Linux reports this duplicate
+  reservation but it does not affect the selected second bank.
+- **Display**: dmesg selects `ft8006s` panel
+  `qcom,mdss_dsi_panel_c3q_43_03_0b_fhdp_video`, 720x1650 at 60 Hz. The
+  framebuffer/splash reservation is `0x5c000000` with size `0xf00000`, matching
+  `tools/mkadt.py`.
+- **Touch**: the active device is Focaltech FT8642 (`fts_ts`, SPI BUS) on
+  `spi@4a80000`; Linux reports GPIO 1247 IRQ and 1253 reset, which map to SoC
+  GPIO 80 and 86. The DT's Novatek node is a disabled fallback and logs
+  `Unknow Touch`; patch `0101`'s SE0/80/86/720x1650 constants match the active
+  wiring, but its Novatek command/page protocol does not. Treat `0101` as
+  unvalidated on this 3 GiB unit; the next touch implementation must port the
+  Focaltech FT8642 SPI transactions instead of guessing from the disabled
+  Novatek node.
+- **Build**: Arch local diagnostic builds need host `clang`, Python, a host C
+  compiler, AArch64 `linux-gnu` GCC/binutils, `cpio` and `gzip`; `dtc` is only
+  useful for inspection because the scripts parse DTB themselves.
+- **Verification**: live selector returns `(0x80000000, 0x80000000)` and the
+  test suite passes 31/31. `dtb/` remains ignored and uncommitted.
+
 ## 2026-12-14 — Xcode 16 compatibility on macOS 15
 
 **Status: changes are prepared locally; CI validation is pending.**

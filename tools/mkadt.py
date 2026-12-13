@@ -12,7 +12,8 @@ import argparse, hashlib, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adt  # noqa: E402
 
-# Kernel-managed RAM: above every Qualcomm XPU carve-out (see NOTES.md)
+# Fallback layout for topaz only. fog/spes/rain/wind use the live FDT selector,
+# which can return either a highmem bank or a safe lowmem bank.
 PHYS_BASE = 0xb0000000
 MEM_SIZE = 0x4d000000
 # --highmem (phone only): the whole upper DDR bank. The topaz live FDT memory

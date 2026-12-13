@@ -1,4 +1,4 @@
-"""Read a live khaje FDT and select contiguous RAM above 4 GiB for XNU.
+"""Read a live khaje FDT and select a contiguous RAM range for XNU.
 
 Shared by the spes and fog ports. Never infer physical RAM addresses from the
 advertised RAM capacity. Qualcomm ABL fills /memory; the placeholder in stock
@@ -10,7 +10,7 @@ import struct
 # be large enough for the kernel plus a diagnostic ramdisk.
 MIN_RANGE = 0x20000000          # 512 MiB
 ALIGN = 0x2000000               # 32 MiB, one 16K L2 block
-LOW_LIMIT = 0x100000000         # 4 GiB, above every khaje XPU carve-out
+LOW_LIMIT = 0                    # 3 GiB fog devices have no highmem bank
 # Upper search bound (16 GiB); even 8 GB khaje phones stay below it.
 HIGH_LIMIT = 0x400000000
 
@@ -100,21 +100,27 @@ def select_memory(blob):
             reserved += ranges(props.get('reg', b''), rac, rsc)
             if 'size' in props and 'reg' not in props:
                 allocation = ranges(props.get('alloc-ranges', b''), rac, rsc)
-                if not allocation or any(b + s > 0x100000000 for b, s in allocation):
-                    raise ValueError('unresolved dynamic reservation above 4 GiB')
+                if not allocation:
+                    raise ValueError('unresolved dynamic reservation')
     candidates = []
     for base, size in banks:
         spans = [(max(base, LOW_LIMIT), min(base + size, HIGH_LIMIT))]
         for rb, rs in reserved:
             spans = [(a, b) for lo, hi in spans for a, b in
                      ((lo, min(hi, rb)), (max(lo, rb + rs), hi)) if a < b]
+        # Keep a crossing bank split at 4 GiB so highmem remains preferred on
+        # 4 GiB devices while lowmem remains available on 3 GiB devices.
+        spans = [(a, min(b, 0x100000000)) for a, b in spans if a < min(b, 0x100000000)] + \
+                [(max(a, 0x100000000), b) for a, b in spans if b > max(a, 0x100000000)]
         for lo, hi in spans:
             lo = (lo + ALIGN - 1) & ~(ALIGN - 1)
             hi &= ~(ALIGN - 1)
             if hi - lo >= MIN_RANGE:
                 candidates.append((lo, hi - lo))
     if not candidates:
-        raise ValueError('no verified >=512 MiB RAM range above 4 GiB; '
-                         'supply the live FDT (4 GB devices map their upper bank '
-                         'above 4 GiB; check /memory and /reserved-memory)')
-    return max(candidates, key=lambda item: item[1])
+        raise ValueError('no verified contiguous >=512 MiB RAM range; '
+                         'supply the live FDT and check /memory and '
+                         '/reserved-memory')
+    # Prefer the highmem bank when present (the established 4 GiB layout),
+    # otherwise use the largest verified lowmem span on 3 GiB devices.
+    return max(candidates, key=lambda item: (item[0] >= 0x100000000, item[1]))

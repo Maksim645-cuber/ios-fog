@@ -2,7 +2,7 @@
 # Build an entirely RAM-backed XNU/PID-1 diagnostic image for the fog base
 # (fog / rain / wind). Never flashes a phone: boot it with `fastboot boot`.
 #
-#   tools/build-fog-diagnostic.sh KERNEL LIVE_FDT
+#   tools/build-fog-diagnostic.sh KERNEL LIVE_FDT [IOMEM]
 #   FOG_MEMORY=0x100000000:0x40000000 tools/build-fog-diagnostic.sh KERNEL
 #   FOG_CPUS=4 ... (default 1; the ADT declares the four Gold cores)
 #
@@ -10,8 +10,8 @@
 # the serial): FOG_MEMORY must be the range select_memory() picked on the
 # handset, and the resulting image is only valid for that unit.
 set -euo pipefail
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-    echo "usage: $0 KERNEL LIVE_FDT   (FOG_DEVICE=fog|rain|wind, default fog)" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
+    echo "usage: $0 KERNEL LIVE_FDT [IOMEM]   (FOG_DEVICE=fog|rain|wind, default fog)" >&2
     echo "   or: FOG_MEMORY=BASE:SIZE $0 KERNEL" >&2
     echo "  (FOG_TOUCH=1 enables the fog QUPv3 SE0 SPI digitizer, see docs/FOG-PORT.md)" >&2
     exit 2
@@ -42,6 +42,11 @@ if [ -n "${2:-}" ] && [ "$2" != - ]; then
     live_fdt=$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$2")
     [ -f "$live_fdt" ] || { echo "live FDT missing: $2" >&2; exit 1; }
     memory_args="--memory-dtb $live_fdt"
+    if [ -n "${3:-}" ]; then
+        memory_iomem=$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$3")
+        [ -f "$memory_iomem" ] || { echo "iomem missing: $3" >&2; exit 1; }
+        memory_args="$memory_args --memory-iomem $memory_iomem"
+    fi
 elif [ -n "${FOG_MEMORY:-}" ]; then
     memory_args="--memory-range $FOG_MEMORY"
 else

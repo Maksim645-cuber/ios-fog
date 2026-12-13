@@ -28,8 +28,10 @@
 - **Build**: Arch local diagnostic builds need host `clang`, Python, a host C
   compiler, AArch64 `linux-gnu` GCC/binutils, `cpio` and `gzip`; `dtc` is only
   useful for inspection because the scripts parse DTB themselves.
-- **Verification**: live selector returns `(0x80000000, 0x80000000)` and the
-  test suite passes 31/31. `dtb/` remains ignored and uncommitted.
+- **Verification**: DT-only selector returns `(0x80000000, 0x80000000)`;
+  including `iomem.txt` returns `(0x80000000, 0x70000000)` after excluding
+  Linux runtime reservations. The test suite passes 33/33. `dtb/` remains
+  ignored and uncommitted.
 
 ## 2026-12-14 — Xcode 16 compatibility on macOS 15
 

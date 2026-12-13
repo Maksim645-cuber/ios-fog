@@ -4,6 +4,7 @@ Shared by the spes and fog ports. Never infer physical RAM addresses from the
 advertised RAM capacity. Qualcomm ABL fills /memory; the placeholder in stock
 vendor_boot is deliberately rejected.
 """
+import re
 import struct
 
 # XNU's kernel, ADT and boot_args are placed at dram-base, so the range must
@@ -69,8 +70,22 @@ def parse(blob):
     raise ValueError('unterminated FDT reservations')
 
 
-def select_memory(blob):
+def parse_iomem(text):
+    """Return explicit Linux ``reserved`` ranges from /proc/iomem text."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r'^\s*([0-9a-fA-F]+)-([0-9a-fA-F]+)\s*:\s*reserved\s*$', line)
+        if m:
+            lo, hi = (int(x, 16) for x in m.groups())
+            if lo <= hi:
+                out.append((lo, hi - lo + 1))
+    return out
+
+
+def select_memory(blob, iomem=None):
     nodes, reserved = parse(blob)
+    if iomem is not None:
+        reserved += parse_iomem(iomem.decode() if isinstance(iomem, bytes) else iomem)
     root = nodes.get('', {})
     compatible = root.get('compatible', b'')
     if b'qcom,khaje' not in compatible and b'qcom,sm6225' not in compatible:

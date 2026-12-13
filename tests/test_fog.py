@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import adt
 import mkadt
-from spes_memory import select_memory
+from spes_memory import parse_iomem, select_memory
 
 
 def fdt(banks, reservations=(), compatible=b'qcom,khaje\0'):
@@ -159,6 +159,16 @@ class FogAdtTests(unittest.TestCase):
         self.assertEqual(select_memory(fdt([(0x40000000, 0x80000000)],
                                             [(0x5c000000, 0xf00000)])),
                          (0x5e000000, 0x62000000))
+
+    def test_iomem_runtime_reservation_is_excluded(self):
+        iomem = b'f0600000-ffbfffff : reserved\n'
+        self.assertEqual(select_memory(fdt(FOG_3G_BANKS), iomem),
+                         (0x80000000, 0x70000000))
+
+    def test_iomem_parser_ignores_named_ram(self):
+        self.assertEqual(parse_iomem('80000000-8fffffff : System RAM\n'
+                                     'f0600000-ffbfffff : reserved\n'),
+                         [(0xf0600000, 0xf600000)])
         self.assertEqual(mkadt.parse_memory_range('0x100000000,0x40000000'),
                          (0x100000000, 0x40000000))
         for bad in ('0x100000000', '0x100000000:0x40000000:0', 'huge:0x40000000',

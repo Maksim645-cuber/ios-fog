@@ -326,6 +326,8 @@ Shim: AArch64 GNU toolchain + host `clang` + AOSP `mkbootimg` (vendored in
 On Arch Linux install `python`, `clang`, `gcc`, `binutils`,
 `aarch64-linux-gnu-gcc`, `aarch64-linux-gnu-binutils`, `cpio`, and `gzip`.
 `dtc` is optional for DTB inspection; the build scripts parse the FDT directly.
+When using a live dump, pass both `fog-live.dtb` and `iomem.txt`; the latter
+subtracts runtime reservations that are absent from `/reserved-memory`.
 
 Easiest: dispatch **`fog-image`** and download the artifact. It runs on
 `ubuntu-latest`, pulls the `xnu-kernel` artifact of the latest successful

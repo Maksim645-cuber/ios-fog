@@ -117,8 +117,10 @@ CROSS_COMPILE=aarch64-elf- MKBOOTIMG="$PWD/tools/vendor/mkbootimg/mkbootimg.py" 
   FOG_DEVICE=rain tools/build-fog-diagnostic.sh xnu/out/kernel.development.sweet probe/fog-live/fog-live.dtb
 ```
 
-For the live 3 GiB Redmi 10C dump in `dtb/`, the selector returns
-`0x80000000:0x80000000` (2 GiB contiguous RAM); it avoids the firmware
+For the live 3 GiB Redmi 10C dump in `dtb/`, the DT-only selector returns
+`0x80000000:0x80000000` (2 GiB contiguous RAM). Passing `iomem.txt` as the
+third argument also excludes Linux runtime reservations, yielding
+`0x80000000:0x70000000` for the captured dump. Both paths avoid the firmware
 carve-outs and `cont_splash_region` at `0x5c000000`. On Arch Linux the local
 diagnostic build needs `python`, `clang`, `gcc`, `binutils`, `aarch64-linux-gnu-gcc`,
 `aarch64-linux-gnu-binutils`, `cpio`, and `gzip`. `dtc` is useful for inspecting

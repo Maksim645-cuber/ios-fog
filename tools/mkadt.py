@@ -306,6 +306,7 @@ if __name__ == '__main__':
     ap.add_argument('out')
     ap.add_argument('--device', choices=sorted(DEVICES), default='topaz')
     ap.add_argument('--memory-dtb', help='live /sys/firmware/fdt (stock images have no RAM map)')
+    ap.add_argument('--memory-iomem', help='optional /proc/iomem capture; subtract runtime reservations')
     ap.add_argument('--memory-range', metavar='BASE:SIZE',
                     help='RAM range previously selected from the live FDT; CI only')
     ap.add_argument('--dump', action='store_true')
@@ -318,7 +319,8 @@ if __name__ == '__main__':
         memory = None
         if args.memory_dtb:
             from spes_memory import select_memory
-            memory = select_memory(open(args.memory_dtb, 'rb').read())
+            iomem = open(args.memory_iomem, 'rb').read() if args.memory_iomem else None
+            memory = select_memory(open(args.memory_dtb, 'rb').read(), iomem)
         elif args.memory_range:
             memory = parse_memory_range(args.memory_range)
             print('warning: --memory-range bypasses the live FDT; only boot this '

@@ -14,7 +14,8 @@ credentials and no CI run has been started yet.**
 - **Verification**: local Python unittest suite passed 29/29. CI validation and
   the availability of Xcode 15 on the GitHub macOS 15 image remain unverified
   until the pushed workflow runs.
-- **Commit**: `b9a55db` (`ci: move xnu build to macos-15`). The attempted
+- **Commits**: `b9a55db` (`ci: move xnu build to macos-15`) and `710fce5`
+  (`ci: use portable Xcode discovery`). The attempted
   `git push origin fog` failed before contacting GitHub because this shell has
   no HTTPS username/credential helper (`could not read Username`).
 - **Next action**: authenticate the existing `origin` URL (or switch it to an

@@ -43,7 +43,7 @@ jobs:
   build:
     # Xcode 16 is the oldest toolchain on macos-15. XNU 8796 already contains
     # IORPCMessageFromMach(), the compatibility parser needed by its SDK.
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

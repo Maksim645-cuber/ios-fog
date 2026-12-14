@@ -1,5 +1,19 @@
 # ios-fog (fog/rain/wind) port — scaffolding + verified hardware, 2026-10-22
 
+## 2026-12-14 — direct framebuffer present patch prepared
+
+**Status: local changes only; no commit or push performed.**
+
+- Added `xnu/patches/0102-fog-clcd-direct-present.patch`. It mutes the kernel
+  console at the first swap when `sweetfb_noconsole=1`, logs the first queued
+  swap/present, and directly presents the first frame or frames selected by
+  `sweetfb_direct` after releasing `fLock`; `fDirty` is cleared only when the
+  pending record still matches.
+- `tools/build-fog-ios.sh` now passes `sweetfb_direct=1 sweetfb_hz=60`.
+- Checks passed: `git apply --stat` parses the patch, `git diff --check`,
+  `bash -n tools/build-fog-ios.sh`, and 33 Python tests. A full XNU compile
+  and device boot remain pending.
+
 ## 2026-12-14 — Linux iOS root builder and dualboot selector
 
 **Status: host-side scripts committed locally; no partition was created or

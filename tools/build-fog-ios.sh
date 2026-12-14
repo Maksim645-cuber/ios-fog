@@ -75,7 +75,7 @@ python3 tools/mkadt.py "shim/out/$name.adt" --device "$device" $memory_args
 # SE0. The live 3 GiB fog handset has Focaltech FT8642, so this path is not
 # considered a working touch driver until the Focaltech protocol is ported.
 python3 tools/mkpayload.py "$kernel" "shim/out/$name.adt" "shim/out/$name.payload" \
-    --cmdline 'debug=0xc serial=3 cpus='"$cpus"' keepsyms=1 -enable_kprintf_spam -noprogress rd=ufsroot0 ufsroot='"$root_part"' unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1 ufsrw=1 rootrw=1 sweetlog=1 ufslogsecs=10 '"$touch_args"' sweetkeys=0 sweethw=0 sweetfb_stayon=1 '"$quiet_args"''
+    --cmdline 'debug=0xc serial=3 cpus='"$cpus"' keepsyms=1 -enable_kprintf_spam -noprogress rd=ufsroot0 ufsroot='"$root_part"' unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1 ufsrw=1 rootrw=1 sweetlog=1 ufslogsecs=10 sweetfb_direct=1 sweetfb_hz=60 '"$touch_args"' sweetkeys=0 sweethw=0 sweetfb_stayon=1 '"$quiet_args"''
 SHIM_FB_W=$panel_w SHIM_FB_H=$panel_h BOOT_HEADER_VERSION=3 shim/build.sh "out/$name.payload"
 cp shim/out/shim-boot.img "shim/out/$name.img"
 if command -v shasum >/dev/null; then

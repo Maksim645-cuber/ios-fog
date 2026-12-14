@@ -1,58 +1,58 @@
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -240,10 +240,44 @@
+@@ -245,10 +245,44 @@
  void
  AppleCLCD::swap(const uint8_t *rec)
  {
-+\tint direct = 0;
-+\tint quiet = 0;
-+\tbool first = false;
-+\tuint8_t *pending = NULL;
-+\tstatic uint32_t direct_logs;
-+\tstatic bool first_swap = true;
++	int direct = 0;
++	int quiet = 0;
++	bool first = false;
++	uint8_t *pending = NULL;
++	static uint32_t direct_logs;
++	static bool first_swap = true;
 +
-+\tPE_parse_boot_argn("sweetfb_direct", &direct, sizeof(direct));
-+\tfirst = first_swap;
-+\tfirst_swap = false;
-+\tPE_parse_boot_argn("sweetfb_noconsole", &quiet, sizeof(quiet));
-+\tif (quiet != 0) {
-+\t\t/* Do this at SwapEnd, before the first vsync callback. */
-+\t\tsweet_console_muted = 1;
-+\t}
- \tIOLockLock(fLock);
- \tmemcpy(fPending, rec, SWEET_FB_SWAP_REC_SIZE);
- \tfDirty = true;
-+\tif (direct != 0 || first) {
-+\t\tpending = (uint8_t *)IOMallocData(SWEET_FB_SWAP_REC_SIZE);
-+\t\tif (pending != NULL) {
-+\t\t\tmemcpy(pending, fPending, SWEET_FB_SWAP_REC_SIZE);
-+\t\t}
-+\t}
- \tIOLockUnlock(fLock);
-+\tif (direct_logs++ == 0) {
-+\t\tIOLog("SWEET FB: swap queued id=%u direct=%d mask=%u\\n",
-+\t\t    get32(rec, 0x50), direct != 0 || first, get32(rec, 0x104));
-+\t}
-+\tif (pending != NULL) {
-+\t\tpresent(pending);
-+\t\tIOLockLock(fLock);
-+\t\tif (memcmp(fPending, pending, SWEET_FB_SWAP_REC_SIZE) == 0) {
-+\t\t\tfDirty = false;
-+\t\t}
-+\t\tIOLockUnlock(fLock);
-+\t\tIOFreeData(pending, SWEET_FB_SWAP_REC_SIZE);
-+\t}
- \tif ((++sweet_fb_swap_count % 1000) == 0) {
- \t\tIOLog("SWEET FB: %llu swaps\\n", sweet_fb_swap_count);
- \t}
++	PE_parse_boot_argn("sweetfb_direct", &direct, sizeof(direct));
++	first = first_swap;
++	first_swap = false;
++	PE_parse_boot_argn("sweetfb_noconsole", &quiet, sizeof(quiet));
++	if (quiet != 0) {
++		/* Do this at SwapEnd, before the first vsync callback. */
++		sweet_console_muted = 1;
++	}
+ 	IOLockLock(fLock);
+ 	memcpy(fPending, rec, SWEET_FB_SWAP_REC_SIZE);
+ 	fDirty = true;
++	if (direct != 0 || first) {
++		pending = (uint8_t *)IOMallocData(SWEET_FB_SWAP_REC_SIZE);
++		if (pending != NULL) {
++			memcpy(pending, fPending, SWEET_FB_SWAP_REC_SIZE);
++		}
++	}
+ 	IOLockUnlock(fLock);
++	if (direct_logs++ == 0) {
++		IOLog("SWEET FB: swap queued id=%u direct=%d mask=%u\n",
++		    get32(rec, 0x50), direct != 0 || first, get32(rec, 0x104));
++	}
++	if (pending != NULL) {
++		present(pending);
++		IOLockLock(fLock);
++		if (memcmp(fPending, pending, SWEET_FB_SWAP_REC_SIZE) == 0) {
++			fDirty = false;
++		}
++		IOLockUnlock(fLock);
++		IOFreeData(pending, SWEET_FB_SWAP_REC_SIZE);
++	}
+ 	if ((++sweet_fb_swap_count % 1000) == 0) {
+ 		IOLog("SWEET FB: %llu swaps\n", sweet_fb_swap_count);
+ 	}
 @@ -375,3 +409,9 @@
  AppleCLCD::present(const uint8_t *rec)
  {
- \tuint32_t mask = get32(rec, 0x104);
-+\tstatic uint32_t present_logs;
+ 	uint32_t mask = get32(rec, 0x104);
++	static uint32_t present_logs;
 +
-+\tif (present_logs++ == 0) {
-+\t\tIOLog("SWEET FB: present id=%u mask=%u scale=%u\\n",
-+\t\t    get32(rec, 0x50), mask, fScaleMode);
-+\t}
++	if (present_logs++ == 0) {
++		IOLog("SWEET FB: present id=%u mask=%u scale=%u\n",
++		    get32(rec, 0x50), mask, fScaleMode);
++	}

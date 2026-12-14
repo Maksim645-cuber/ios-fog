@@ -75,22 +75,29 @@ jobs:
           sudo chmod +x /usr/local/bin/xcodes
           sw_vers
           ls -d /Applications/Xcode*.app
-          # macOS 15 images contain several Xcodes; use the earliest Xcode 16
-          # because newer iig output should be tested only after 16.0 works.
+          # Prefer Xcode 16 for xnu-8796's iig output. On newer runner images,
+          # fall back to the standard Xcode.app, then the newest named Xcode.
           XC=$(printf '%s\n' /Applications/Xcode_16*.app | while IFS= read -r candidate; do
             [ -d "$candidate" ] && printf '%s\n' "$candidate"
           done | sort | head -n 1)
           if [ -z "$XC" ]; then
-            echo 'ERROR: no Xcode 16.x installation found on macos-15' >&2
-            exit 1
+            if [ -d /Applications/Xcode.app ]; then
+              XC=/Applications/Xcode.app
+            else
+              XC=$(printf '%s\n' /Applications/Xcode_*.app | while IFS= read -r candidate; do
+                [ -d "$candidate" ] && printf '%s\n' "$candidate"
+              done | sort | tail -n 1)
+            fi
           fi
-          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
-          sudo xcode-select -s "$XC"
+          if [ -n "$XC" ]; then
+            DEVELOPER_DIR="$XC/Contents/Developer"
+            sudo xcode-select -s "$XC"
+          else
+            DEVELOPER_DIR=$(xcode-select -p)
+            [ -d "$DEVELOPER_DIR" ] || { echo 'ERROR: no usable Xcode developer directory found' >&2; exit 1; }
+          fi
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
-          case "$(xcodebuild -version | awk 'NR == 1 {print $2}')" in
-            16.*) ;;
-            *) echo 'ERROR: selected Xcode is not 16.x' >&2; exit 1 ;;
-          esac
           IIG=$(xcrun --find iig)
           echo "Using iig: $IIG"
           mkdir -p "$CCACHE_WRAP"
@@ -145,6 +152,9 @@ jobs:
         run: |
           mkdir -p out/kdk-libs
           for lib in /Library/Developer/KDKs/*/System/Library/KernelSupport/lib*.a; do
+            # An unmatched glob is returned literally by bash. Do not turn it
+            # into a bogus "lib*.members.txt" diagnostic file.
+            [ -f "$lib" ] || continue
             b=$(basename "$lib" .a)
             ar t "$lib" > "out/kdk-libs/$b.members.txt" 2>&1 || true
             nm -m "$lib" > "out/kdk-libs/$b.nm.txt" 2>&1 || true
@@ -159,6 +169,8 @@ jobs:
           cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
+          # upload-artifact rejects a literal asterisk in any artifact path.
+          find out -type f -name '*[*]*' -print -delete
 
       - uses: actions/upload-artifact@v4
         if: always()
